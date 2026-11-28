@@ -11,9 +11,13 @@ router = APIRouter(prefix="/tasks", tags=["tasks"])
 def read_tasks(
     db: Session = Depends(get_db),
     status: schemas.TaskStatus | None = None,
+    deadline_before: date | None = None,
+    deadline_after: date | None = None,
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=100)):
-        tasks = crud.tasks.get_tasks(db, status=status, limit=limit, offset=offset)
+        if deadline_before is not None and  deadline_after is not None and deadline_before < deadline_after:
+            raise HTTPException(status_code=422, detail="The date to show deadlines from is after the date to show deadlines before")
+        tasks = crud.tasks.get_tasks(db, status=status, deadline_before=deadline_before, deadline_after=deadline_after, limit=limit, offset=offset)
         return tasks
 
 @router.get("/{id}", response_model=schemas.Task)

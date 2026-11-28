@@ -1,3 +1,5 @@
+import pytest
+
 def task_json(task):
     return {
         "id": task.id,
@@ -50,7 +52,6 @@ def test_nonexistent_task_id(client):
     assert response.status_code == 404
     assert response.json() == {"detail": "There is no task with id = 34343"}
 
-import pytest
 
 
 @pytest.mark.parametrize(
@@ -146,8 +147,6 @@ def test_invalid_filter_parameters(client, parameter, value):
         for error in response.json()["detail"]
     )
 
-import pytest
-
 
 def test_offset_skips_tasks(client, task_factory):
     tasks = [task_factory(title=f"Task {i}") for i in range(5)]
@@ -237,3 +236,123 @@ def test_invalid_offset(client, offset):
         error["loc"] == ["query", "offset"]
         for error in response.json()["detail"]
     )
+
+@pytest.fixture
+def dated_tasks(task_factory):
+    return [
+        task_factory(title="Early task", deadline="2026-12-01"),
+        task_factory(title="Middle task", deadline="2026-12-10"),
+        task_factory(title="Late task", deadline="2026-12-20"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "params, expected_indexes",
+    [
+        # Includes the boundary date.
+        ({"deadline_before": "2026-12-10"}, [0, 1]),
+        ({"deadline_after": "2026-12-10"}, [1, 2]),
+
+        # Both filters apply together.
+        (
+            {
+                "deadline_after": "2026-12-05",
+                "deadline_before": "2026-12-15",
+            },
+            [1],
+        ),
+
+        # Equal boundaries select that exact date.
+        (
+            {
+                "deadline_after": "2026-12-10",
+                "deadline_before": "2026-12-10",
+            },
+            [1],
+        ),
+
+        # Valid filters with no matching tasks.
+        ({"deadline_before": "2026-11-30"}, []),
+        ({"deadline_after": "2026-12-21"}, []),
+    ],
+)
+def test_deadline_filter(
+    client, dated_tasks, params, expected_indexes
+):
+    response = client.get("/tasks/", params=params)
+
+    assert response.status_code == 200
+    assert [task["id"] for task in response.json()] == [
+        dated_tasks[index].id for index in expected_indexes
+    ]
+
+
+def test_deadline_filter_with_status_and_pagination(client, task_factory):
+    # Excluded by status.
+    task_factory(status="pending", deadline="2026-12-05")
+
+    # Excluded by the lower date boundary.
+    task_factory(status="completed", deadline="2026-11-30")
+
+    # First matching task: skipped by offset.
+    task_factory(status="completed", deadline="2026-12-05")
+
+    # Also excluded by status.
+    task_factory(status="pending", deadline="2026-12-10")
+
+    # Second matching task: should be returned.
+    expected = task_factory(
+        status="completed",
+        deadline="2026-12-15",
+    )
+
+    # Third matching task: excluded by limit.
+    task_factory(status="completed", deadline="2026-12-20")
+
+    # Excluded by the upper date boundary.
+    task_factory(status="completed", deadline="2026-12-31")
+
+    response = client.get(
+        "/tasks/",
+        params={
+            "status": "completed",
+            "deadline_after": "2026-12-01",
+            "deadline_before": "2026-12-20",
+            "offset": 1,
+            "limit": 1,
+        },
+    )
+
+    assert response.status_code == 200
+    assert [task["id"] for task in response.json()] == [expected.id]
+
+
+@pytest.mark.parametrize(
+    "parameter, value",
+    [
+        ("deadline_before", "not-a-date"),
+        ("deadline_after", "not-a-date"),
+        ("deadline_before", "2026-02-30"),
+        ("deadline_after", "2026-13-01"),
+    ],
+)
+def test_invalid_deadline_filter(client, parameter, value):
+    response = client.get("/tasks/", params={parameter: value})
+
+    assert response.status_code == 422
+    assert any(
+        error["loc"] == ["query", parameter]
+        for error in response.json()["detail"]
+    )
+
+
+def test_deadline_filter_rejects_reversed_range(client):
+    response = client.get(
+        "/tasks/",
+        params={
+            "deadline_after": "2026-12-20",
+            "deadline_before": "2026-12-01",
+        },
+    )
+
+    assert response.status_code == 422

@@ -1,5 +1,6 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from datetime import date
 
 from app import models, schemas
 
@@ -8,12 +9,18 @@ def get_task(db: Session, task_id: int):
     return db.get(models.TaskModel, task_id)
 
 
-def get_tasks(db: Session, status: schemas.TaskStatus | None, limit: int, offset: int):
-    if (status is None):
-        return db.scalars(select(models.TaskModel).order_by(models.TaskModel.id).limit(limit).offset(offset)).all()
-    else:
-        return db.scalars(select(models.TaskModel).where(models.TaskModel.status == status).order_by(models.TaskModel.id).limit(limit).offset(offset)).all()
+def get_tasks(db: Session, status: schemas.TaskStatus | None, deadline_before: date | None, deadline_after: date | None, limit: int, offset: int):
+    raw_statement = select(models.TaskModel)
+    if (status is not None):
+        raw_statement = raw_statement.where(models.TaskModel.status == status)
+    if (deadline_after is not None):
+        raw_statement = raw_statement.where(models.TaskModel.deadline >= deadline_after)
+    if (deadline_before is not None):
+            raw_statement = raw_statement.where(models.TaskModel.deadline <= deadline_before)
+    paginated_statement = raw_statement.order_by(models.TaskModel.id).limit(limit).offset(offset)
+    return db.scalars(paginated_statement)
 
+    
 def create_task(task: schemas.TaskCreator, db: Session):
     new_task = models.TaskModel(**task.model_dump())
     db.add(new_task)
