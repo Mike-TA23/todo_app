@@ -26,6 +26,7 @@ jobs:
     env:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/todo_app
       TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/todo_test
+      JWT_SECRET_KEY: 4756bbffc780bed7d731e923f5748acd43e7151eca40ef4b9ae2b5d363bb36d4
 
     steps:
       - name: Download repository

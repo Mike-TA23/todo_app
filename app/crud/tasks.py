@@ -44,3 +44,7 @@ def update_task(task_id: int, changes: dict, db: Session):
         setattr(task, field, value)
     db.commit()
     return task
+
+def get_user(username: str, db: Session):
+    username_statement = select(models.UserModel).where(models.UserModel.username == username)
+    return db.scalar(username_statement)
