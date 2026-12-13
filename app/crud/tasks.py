@@ -1,9 +1,13 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from psycopg.errors import UniqueViolation
+from sqlalchemy.exc import IntegrityError
 from datetime import date
 
 from app import models, schemas
 
+class UsernameAlreadyTaken(Exception):
+    pass
 
 def get_task(db: Session, task_id: int):
     return db.get(models.TaskModel, task_id)
@@ -48,3 +52,17 @@ def update_task(task_id: int, changes: dict, db: Session):
 def get_user(username: str, db: Session):
     username_statement = select(models.UserModel).where(models.UserModel.username == username)
     return db.scalar(username_statement)
+
+def create_user(user: schemas.UserCreate, db: Session):
+    new_user = models.UserModel(**user.model_dump())
+    db.add(new_user)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if (isinstance(exc.orig, UniqueViolation) and exc.orig.diag.constraint_name == "users_username_key"):
+            raise UsernameAlreadyTaken() from exc
+        raise
+    db.refresh(new_user)
+    return new_user
+
