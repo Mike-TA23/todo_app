@@ -66,6 +66,14 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         raise credentials_exception
     return user
 
+@router.post("/signUp", status_code=201, response_model=schemas.UserRead)
+def sign_up(user: schemas.UserCreate, db: Session=Depends(get_db)):
+    user.password = password_hash.hash(user.password)
+    try:
+        return crud.tasks.create_user(user, db)
+    except crud.tasks.UsernameAlreadyTaken as exc:
+        raise HTTPException(status_code=409, detail="Username already taken")
+
 @router.post("/token", status_code=201, response_model=schemas.Token)
 def login_for_access_token(
     form_data: OAuth2PasswordRequestForm = Depends(OAuth2PasswordRequestForm), db: Session = Depends(get_db)
