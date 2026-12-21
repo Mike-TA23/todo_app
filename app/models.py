@@ -1,5 +1,5 @@
 from datetime import date
-from sqlalchemy import CheckConstraint
+from sqlalchemy import CheckConstraint, ForeignKey
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -15,6 +15,7 @@ class TaskModel(Base):
         ),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     title: Mapped[str]
     status: Mapped[str]
     text: Mapped[str | None]

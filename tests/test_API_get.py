@@ -1,5 +1,7 @@
 import pytest
 
+pytestmark = pytest.mark.usefixtures("authenticate_task_client")
+
 def task_json(task):
     return {
         "id": task.id,

@@ -1,3 +1,7 @@
+import pytest
+
+pytestmark = pytest.mark.usefixtures("authenticate_task_client")
+
 def test_create_task(client, task_payload):
     response = client.post("/tasks/", json=task_payload)
 
