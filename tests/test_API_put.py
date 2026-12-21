@@ -1,3 +1,7 @@
+import pytest
+
+pytestmark = pytest.mark.usefixtures("authenticate_task_client")
+
 def test_replace_task(client, task_factory, task_payload):
     task = task_factory(
         title="Old title",

@@ -1,6 +1,7 @@
 import os
+from dataclasses import dataclass
 from datetime import date
-#brrrrr
+
 import pytest
 from dotenv import load_dotenv
 from fastapi.testclient import TestClient
@@ -12,6 +13,7 @@ load_dotenv()
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 DATABASE_URL = os.environ["DATABASE_URL"]
+
 if TEST_DATABASE_URL is None:
     raise RuntimeError(
         "TEST_DATABASE_URL is not set. Add it to .env and point it to the test database."
@@ -22,8 +24,6 @@ if make_url(DATABASE_URL) == make_url(TEST_DATABASE_URL):
         "TEST_DATABASE_URL must not point to the application database."
     )
 
-# app.database reads DATABASE_URL while it is imported. Setting it here makes
-# accidental use of the normal SessionLocal safe inside the pytest process too.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
 from app.database import get_db
@@ -39,9 +39,6 @@ def db_session():
     connection = test_engine.connect()
     outer_transaction = connection.begin()
 
-    # Give every test an empty view of all application tables. The deletion is
-    # part of the outer transaction, so pre-existing test data is restored by
-    # the final rollback.
     for table in reversed(Base.metadata.sorted_tables):
         connection.execute(delete(table))
 
@@ -50,6 +47,7 @@ def db_session():
         expire_on_commit=False,
         join_transaction_mode="create_savepoint",
     )
+
     session = TestingSessionLocal()
 
     try:
@@ -82,6 +80,47 @@ def client(db_session):
         app.dependency_overrides.pop(get_db, None)
 
 
+@dataclass
+class AuthenticatedUser:
+    id: int
+    headers: dict[str, str]
+
+
+def register_and_login(client, username):
+    credentials = {
+        "username": username,
+        "password": "local-test-password",
+    }
+
+    signup = client.post("/users/signUp", json=credentials)
+    assert signup.status_code == 201
+
+    login = client.post("/users/token", data=credentials)
+    assert login.status_code == 201
+
+    token = login.json()["access_token"]
+
+    return AuthenticatedUser(
+        signup.json()["id"],
+        {"Authorization": f"Bearer {token}"},
+    )
+
+
+@pytest.fixture
+def task_owner(client):
+    return register_and_login(client, "alice")
+
+
+@pytest.fixture
+def other_user(client):
+    return register_and_login(client, "bob")
+
+
+@pytest.fixture
+def authenticate_task_client(client, task_owner):
+    client.headers.update(task_owner.headers)
+
+
 @pytest.fixture
 def task_payload():
     return {
@@ -93,23 +132,27 @@ def task_payload():
 
 
 @pytest.fixture
-def task_factory(db_session):
+def task_factory(db_session, task_owner):
     def create_task(
         *,
+        owner_id=task_owner.id,
         title="Test task",
         text="Test task details",
         deadline="2026-12-01",
         status="pending",
     ):
         task = TaskModel(
+            owner_id=owner_id,
             title=title,
             text=text,
             deadline=date.fromisoformat(deadline),
             status=status,
         )
+
         db_session.add(task)
         db_session.flush()
         db_session.refresh(task)
+
         return task
 
     return create_task

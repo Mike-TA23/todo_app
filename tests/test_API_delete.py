@@ -1,3 +1,7 @@
+import pytest
+
+pytestmark = pytest.mark.usefixtures("authenticate_task_client")
+
 def test_delete_task(client, task_factory):
     task = task_factory()
 
