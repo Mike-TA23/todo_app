@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Kanban MVP</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <h1>My Kanban Board</h1>
+
+    <div id="board">
+      <div class="column" data-status="pending">
+        <h2>To Do</h2>
+        <div class="task-list"></div>
+      </div>
+      <div class="column" data-status="in_progress">
+        <h2>Doing</h2>
+        <div class="task-list"></div>
+      </div>
+      <div class="column" data-status="completed">
+        <h2>Done</h2>
+        <div class="task-list"></div>
+      </div>
+    </div>
+    <form action="">
+      <input id="new-task-title-input" placeholder="Title..." />
+      <input id="new-task-text-input" placeholder="Text..." />
+      <input
+        id="new-task-deadline-input"
+        placeholder=".Deadline.."
+        type="date"
+      />
+    </form>
+    <button onclick="addTask()">Add</button>
+
+    <script src="script.js"></script>
+  </body>
+</html>

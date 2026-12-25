@@ -1,7 +1,7 @@
 from datetime import timezone, datetime, timedelta
 from os import environ
 from dotenv import load_dotenv
-from fastapi import Depends, APIRouter, HTTPException
+from fastapi import Depends, APIRouter, HTTPException, Response, Cookie
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -22,7 +22,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 30
 password_hash = PasswordHash.recommended()
 DUMMY_HASH = password_hash.hash("esimte")
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="users/token")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="users/token", auto_error=False)
 
 def get_password_hash(password):
     return password_hash.hash(password)
@@ -48,12 +48,15 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None):
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+def get_current_user(token: str | None = Depends(oauth2_scheme), access_token: str | None = Cookie(default=None, alias="__Host-access_token"), db: Session = Depends(get_db)):
+    token = token or access_token
     credentials_exception = HTTPException(
         status_code=401,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
+    if token is None:
+        raise credentials_exception
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         username = payload.get("sub")
@@ -83,6 +86,29 @@ def login_for_access_token(
     )
     return schemas.Token(access_token=access_token, token_type="bearer")
 
+@router.post("/login", status_code=200)
+def login_with_cookie(response: Response, form_data: OAuth2PasswordRequestForm = Depends(OAuth2PasswordRequestForm), db: Session = Depends(get_db)):
+    user = authenticate_user(form_data.username, form_data.password, db)
+    if not user:
+            raise HTTPException(
+                status_code=401,
+                detail="Incorrect username or password",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token = create_access_token(
+        data={"sub": user.username}, expires_delta=access_token_expires
+    )
+    response.set_cookie(
+    key="__Host-access_token",
+    value=access_token,
+    secure=True,
+    path="/",
+    httponly=True,
+    max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+    samesite="strict"
+    )
+    return {"message": "Success"}
 
 @router.get("/me", status_code=200, response_model=schemas.UserRead)
 def read_me(current_user: models.UserModel = Depends(get_current_user)):
