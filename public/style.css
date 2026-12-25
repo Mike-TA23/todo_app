@@ -1,0 +1,4 @@
+body { font-family: sans-serif; text-align: center; }
+#board { display: flex; justify-content: space-around; margin-top: 20px; }
+.column { background: #f4f4f4; padding: 10px; width: 30%; border-radius: 8px; }
+.task { background: white; margin: 5px; padding: 10px; border-radius: 5px; cursor: grab; }

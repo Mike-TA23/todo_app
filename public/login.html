@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kanban - Login</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <body>
+    <h1>Login</h1>
+
+    <form id="login-form" method="post">
+      <input
+        type="text"
+        name="username"
+        placeholder="Username"
+        autocomplete="username"
+        required
+      />
+
+      <input
+        type="password"
+        name="password"
+        placeholder="Password"
+        autocomplete="current-password"
+        required
+      />
+
+      <button type="submit">Login</button>
+    </form>
+
+    <p id="error"></p>
+
+    <p>Don't have an account? <a href="signup.html">Sign up</a></p>
+
+    <script src="login.js"></script>
+  </body>
+</html>
